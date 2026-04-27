@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Black Rabbit - ADMIN SUITE 2.2 VIP</title>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    <style>
+        :root { --gold: #d4af37; --dark: #050505; --card: #121212; --green: #2ecc71; --red: #ff3333; }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; -webkit-tap-highlight-color: transparent; }
+        body { background-color: var(--dark); color: white; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+
+        /* HEADER */
+        .mobile-header { display: flex; align-items: center; justify-content: space-between; padding: 15px; background: #0a0a0a; border-bottom: 1px solid #222; z-index: 100; }
+        .btn-menu { font-size: 24px; color: var(--gold); cursor: pointer; padding: 5px; }
+        .logo-title { color: var(--gold); letter-spacing: 3px; font-size: 16px; font-weight: bold; }
+
+        /* SIDEBAR */
+        .sidebar { position: fixed; left: -280px; top: 0; width: 280px; height: 100%; background: #0d0d0d; border-right: 1px solid var(--gold); z-index: 9999; display: flex; flex-direction: column; padding: 30px 20px; transition: 0.4s; }
+        .sidebar.open { left: 0; box-shadow: 15px 0 50px rgba(0,0,0,0.9); }
+        .overlay-bg { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 9998; }
+        .overlay-bg.active { display: block; }
+        .nav-item { padding: 16px; border-radius: 12px; margin-bottom: 10px; cursor: pointer; display: flex; align-items: center; gap: 15px; color: #888; font-weight: bold; }
+        .nav-item.active { background: var(--gold); color: black; }
+
+        /* CONTENIDO */
+        .main-content { flex-grow: 1; overflow-y: auto; padding: 15px; width: 100%; }
+        .view-section { display: none; }
+        .view-section.active { display: block; animation: fadeIn 0.3s ease; }
+
+        /* BALANCE */
+        .balance-grid { display: grid; grid-template-columns: 1fr; gap: 10px; margin-bottom: 20px; }
+        .stat-card { background: var(--card); padding: 15px; border-radius: 15px; border: 1px solid #222; text-align: center; }
+        .stat-val { font-size: 22px; font-weight: bold; margin-top: 5px; }
+
+        /* TARJETAS DE USUARIO */
+        .section-title { color: var(--gold); font-size: 11px; margin: 15px 0 10px 0; border-left: 3px solid var(--gold); padding-left: 10px; text-transform: uppercase; }
+        .user-card { background: var(--card); border-radius: 18px; padding: 15px; margin-bottom: 15px; border: 1px solid #222; overflow: hidden; }
+        
+        .controls-row { display: flex; gap: 8px; align-items: stretch; margin-bottom: 10px; }
+        input.amount-input { flex: 1; background: #000; border: 1px solid #333; border-radius: 10px; padding: 12px; color: var(--gold); text-align: center; font-size: 18px; font-weight: bold; min-width: 0; }
+        
+        .action-btns { display: flex; flex-direction: column; gap: 4px; }
+        .btn { border-radius: 8px; font-weight: bold; cursor: pointer; text-transform: uppercase; border: none; font-size: 10px; }
+        .btn-main { padding: 10px 12px; min-width: 80px; }
+        .btn-cargar { background: var(--green); color: black; }
+        .btn-quitar { background: #333; color: white; }
+        
+        .quick-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-top: 5px; }
+        .btn-quick { background: rgba(212,175,55,0.1); color: var(--gold); border: 1px solid #333; padding: 8px 0; font-size: 9px; }
+
+        /* HISTORIAL */
+        .hist-item { padding: 12px; border-bottom: 1px solid #1a1a1a; background: #0d0d0d; border-radius: 12px; margin-bottom: 8px; font-size: 12px; }
+
+        /* MODAL */
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.95); z-index: 10000; justify-content: center; align-items: center; padding: 20px; }
+        .modal-box { background: #0d0d0d; border: 2px solid var(--gold); border-radius: 20px; width: 100%; max-width: 300px; padding: 20px; text-align: center; }
+
+        @media (min-width: 768px) {
+            body { flex-direction: row; }
+            .mobile-header { display: none; }
+            .sidebar { position: relative; left: 0; width: 280px; }
+            .balance-grid { grid-template-columns: repeat(3, 1fr); }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="sideBg" class="overlay-bg" onclick="toggleSidebar()"></div>
+    
+    <header class="mobile-header">
+        <div class="btn-menu" onclick="toggleSidebar()">☰</div>
+        <div class="logo-title">BLACK RABBIT</div>
+        <div style="width:34px;"></div>
+    </header>
+
+    <nav id="sidebar" class="sidebar">
+        <div style="text-align:center; margin-bottom:30px;">
+            <div class="logo-title" style="font-size:20px;">BLACK RABBIT VIP</div>
+        </div>
+        <div style="flex-grow:1;">
+            <div class="nav-item active" onclick="showSection('sec-inicio', this)">🏠 INICIO</div>
+            <div class="nav-item" onclick="showSection('sec-balance', this)">📊 BALANCE</div>
+            <div class="nav-item" onclick="showSection('sec-historial', this)">📜 HISTORIAL</div>
+        </div>
+        <div class="nav-item" style="color:var(--red); border-top:1px solid #222;" onclick="location.reload()">🔄 RECARGAR</div>
+    </nav>
+
+    <main class="main-content">
+        <section id="sec-inicio" class="view-section active">
+            <div class="section-title">Solicitudes Pendientes</div>
+            <div id="solicitudesList"></div>
+            
+            <div class="section-title">Panel de Usuarios Activos</div>
+            <input type="text" id="userSearch" placeholder="🔍 Buscar usuario..." oninput="filtrarUsuarios()" 
+                style="width:100%; padding:12px; border-radius:12px; background:#121212; border:1px solid #333; color:white; margin-bottom:15px;">
+            <div id="usersList"></div>
+        </section>
+
+        <section id="sec-balance" class="view-section">
+            <div class="section-title">Contabilidad Real</div>
+            <div class="balance-grid">
+                <div class="stat-card"><div style="color:#888; font-size:10px;">INGRESOS</div><div class="stat-val" style="color:var(--green);" id="bal-ingresos">$0</div></div>
+                <div class="stat-card"><div style="color:#888; font-size:10px;">EGRESOS</div><div class="stat-val" style="color:var(--red);" id="bal-egresos">$0</div></div>
+                <div class="stat-card" style="border:1px solid var(--gold);"><div style="color:var(--gold); font-size:10px;">UTILIDAD</div><div class="stat-val" style="color:var(--gold);" id="bal-total">$0</div></div>
+            </div>
+        </section>
+
+        <section id="sec-historial" class="view-section">
+            <div class="section-title">Movimientos Recientes</div>
+            <div id="historialList"></div>
+        </section>
+    </main>
+
+    <div id="modalVip" class="modal-overlay">
+        <div class="modal-box">
+            <h3 id="mTitle" style="color:var(--gold); margin-bottom:10px;">ATENCIÓN</h3>
+            <p id="mMsg" style="color:#ccc; margin-bottom:20px; font-size:13px;"></p>
+            <div style="display:flex; gap:10px;">
+                <button class="btn btn-main" style="background:#222; color:#888; flex:1;" onclick="closeM()">CANCELAR</button>
+                <button class="btn btn-main" style="background:var(--gold); color:black; flex:1;" id="mConfirmBtn">CONFIRMAR</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyAL3tYUVA4u_Vw3It6J_rntD2AqocZ35U0",
+            authDomain: "barber-casino-vip.firebaseapp.com",
+            databaseURL: "https://barber-casino-vip-default-rtdb.firebaseio.com",
+            projectId: "barber-casino-vip",
+            storageBucket: "barber-casino-vip.firebasestorage.app",
+            messagingSenderId: "579035008634",
+            appId: "1:579035008634:web:bc73a25e0ea48d74ad75c3"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        function toggleSidebar() {
+            document.getElementById('sidebar').classList.toggle('open');
+            document.getElementById('sideBg').classList.toggle('active');
+        }
+        function showSection(id, el) {
+            document.querySelectorAll('.view-section').forEach(s => s.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            el.classList.add('active');
+            if(window.innerWidth < 768) toggleSidebar();
+        }
+
+        let actionExec = null;
+        function openM(t, m, f) {
+            document.getElementById('mTitle').innerText = t;
+            document.getElementById('mMsg').innerText = m;
+            document.getElementById('modalVip').style.display = 'flex';
+            actionExec = f;
+        }
+        function closeM() { document.getElementById('modalVip').style.display = 'none'; }
+        document.getElementById('mConfirmBtn').onclick = () => { if(actionExec) actionExec(); closeM(); };
+
+        db.ref('historial').on('value', snap => {
+            const list = document.getElementById('historialList');
+            list.innerHTML = "";
+            let cargas = 0, retiros = 0, items = [];
+            snap.forEach(c => {
+                const h = c.val(); items.push(h);
+                if(h.accion.includes("Carga")) cargas += (h.monto || 0);
+                if(h.accion.includes("Retiro Entregado") || h.accion.includes("Quita")) retiros += (h.monto || 0);
+            });
+            document.getElementById('bal-ingresos').innerText = "$" + cargas.toLocaleString('es-AR');
+            document.getElementById('bal-egresos').innerText = "$" + retiros.toLocaleString('es-AR');
+            document.getElementById('bal-total').innerText = "$" + (cargas - retiros).toLocaleString('es-AR');
+            items.reverse().slice(0, 50).forEach(h => {
+                const pos = h.accion.includes('Carga') || h.accion.includes('Devolución') || h.accion.includes('sumar');
+                list.innerHTML += `<div class="hist-item">
+                    <div style="display:flex; justify-content:space-between;"><b>${h.usuario.toUpperCase()}</b><b style="color:${pos?'var(--green)':'var(--red)'}">${pos?'+':'-'} $${(h.monto||0).toLocaleString('es-AR')}</b></div>
+                    <div style="color:var(--gold); font-size:10px; margin-top:3px;">${h.accion}</div>
+                    <div style="color:#555; font-size:9px;">📅 ${h.fecha}</div>
+                </div>`;
+            });
+        });
+
+        db.ref('solicitudes').on('value', snap => {
+            const list = document.getElementById('solicitudesList');
+            list.innerHTML = "";
+            snap.forEach(child => {
+                const sol = child.val();
+                const esRetiro = sol.tipo === 'RETIRO';
+                list.innerHTML += `<div class="solicitud-card" style="background:#1a1a1a; padding:12px; border-radius:12px; border:1px solid var(--gold); margin-bottom:10px;">
+                    <div style="display:flex; justify-content:space-between; margin-bottom:10px;">
+                        <div><b>${sol.usuario.toUpperCase()}</b><br><small style="color:${esRetiro?'var(--red)':'var(--gold)'}">${sol.tipo}</small></div>
+                        <b style="font-size:18px;">$${(sol.monto||0).toLocaleString('es-AR')}</b>
+                    </div>
+                    <div style="display:flex; gap:8px;">
+                        ${esRetiro ? `<button class="btn btn-main" style="background:var(--red); color:white; flex:1;" onclick="rechazarRetiro('${child.key}', '${sol.usuario}', ${sol.monto})">RECHAZAR</button>` : ''}
+                        <button class="btn btn-main" style="background:var(--green); color:black; flex:1;" onclick="aprobarSolicitud('${child.key}', '${sol.usuario}', '${sol.tipo}', ${sol.monto})">APROBAR</button>
+                    </div>
+                </div>`;
+            });
+        });
+
+        function aprobarSolicitud(key, user, tipo, monto) {
+            if(tipo === 'CARGA') {
+                db.ref('usuarios/'+user+'/saldo').transaction(s => (s||0) + monto).then(() => {
+                    registrarHistorial(user, "Carga Aprobada", monto);
+                    db.ref('solicitudes/'+key).remove();
+                });
+            } else {
+                registrarHistorial(user, "Retiro Entregado", monto);
+                db.ref('solicitudes/'+key).remove();
+            }
+        }
+
+        function rechazarRetiro(key, user, monto) {
+            openM("RECHAZAR", "¿Rechazar y devolver $"+monto+" a "+user+"?", () => {
+                db.ref('usuarios/'+user+'/saldo').transaction(s => (s||0) + monto).then(() => {
+                    registrarHistorial(user, "Retiro Rechazado (Devolución)", monto);
+                    db.ref('solicitudes/'+key).remove();
+                });
+            });
+        }
+
+        function registrarHistorial(u, a, m) {
+            db.ref('historial').push({ usuario: u, accion: a, monto: m, fecha: new Date().toLocaleString('es-AR') });
+        }
+
+        db.ref('usuarios').on('value', snap => {
+            const list = document.getElementById('usersList');
+            list.innerHTML = "";
+            snap.forEach(child => {
+                const user = child.val();
+                const u = child.key;
+
+                // --- IDEA BRILLANTE: SI ESTÁ INACTIVO NO SE MUESTRA ---
+                if(user.estado === 'inactivo') return;
+
+                list.innerHTML += `
+                <div class="user-card" data-name="${u.toLowerCase()}">
+                    <div style="display:flex; justify-content:space-between; margin-bottom:12px; align-items:center;">
+                        <b style="font-size:14px;">👤 ${u.toUpperCase()}</b>
+                        <b style="color:var(--green); font-size:18px;">$${(user.saldo || 0).toLocaleString('es-AR')}</b>
+                    </div>
+                    <div class="controls-row">
+                        <input type="number" id="amt-${u}" class="amount-input" placeholder="$ 0">
+                        <div class="action-btns">
+                            <button class="btn btn-main btn-cargar" onclick="modSaldo('${u}', 'sumar')">CARGAR</button>
+                            <button class="btn btn-main btn-quitar" onclick="modSaldo('${u}', 'restar')">QUITAR</button>
+                        </div>
+                    </div>
+                    <div class="quick-grid">
+                        <button class="btn btn-quick" onclick="setQ('${u}', 1000)">+1k</button>
+                        <button class="btn btn-quick" onclick="setQ('${u}', 5000)">+5k</button>
+                        <button class="btn btn-quick" onclick="setQ('${u}', 10000)">+10k</button>
+                        <button class="btn btn-quick" onclick="setQ('${u}', 20000)">+20k</button>
+                    </div>
+                    <div onclick="desactivarU('${u}')" style="color:#555; font-size:10px; text-align:center; margin-top:15px; text-decoration:underline; cursor:pointer;">⛔ DESACTIVAR USUARIO</div>
+                </div>`;
+            });
+        });
+
+        function setQ(id, v) { document.getElementById('amt-'+id).value = v; }
+        
+        function modSaldo(u, a) {
+            const v = parseFloat(document.getElementById('amt-'+u).value);
+            if(!v) return;
+            db.ref('usuarios/'+u+'/saldo').transaction(s => a==='sumar'?(s||0)+v:(s||0)-v).then(() => {
+                registrarHistorial(u, a==='sumar'?'Carga Manual':'Quita Manual', v);
+                document.getElementById('amt-'+u).value = "";
+            });
+        }
+
+        // --- LA FUNCIÓN QUE SOLO OCULTA ---
+        function desactivarU(u) {
+            openM("OCULTAR USUARIO", "¿Querés desactivar a "+u.toUpperCase()+"? No aparecerá más en la lista.", () => {
+                db.ref('usuarios/'+u).update({ estado: 'inactivo' }).then(() => {
+                    registrarHistorial(u, "DESACTIVADO", 0);
+                });
+            });
+        }
+
+        function filtrarUsuarios() {
+            const t = document.getElementById('userSearch').value.toLowerCase();
+            document.querySelectorAll('.user-card').forEach(c => c.style.display = c.dataset.name.includes(t) ? 'block' : 'none');
+        }
+    </script>
+</body>
+</html>
